@@ -1,0 +1,11 @@
+format = "UDZO"
+filesystem = "HFS+"
+files = ["PulseDeck.app"]
+symlinks = {"Applications": "/Applications"}
+icon_locations = {"PulseDeck.app": (166, 210), "Applications": (494, 210)}
+window_rect = ((220, 160), (660, 396))
+icon_size = 102
+text_size = 14
+background = "tools/.github/dmg/background.png"
+icon = "PulseDeck.app/Contents/Resources/PulseDeck.icns"
+hide_extensions = ["PulseDeck.app"]

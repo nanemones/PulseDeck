@@ -4,6 +4,10 @@ on:
     branches: ['package-*']
   workflow_dispatch:
     inputs:
+      test_only:
+        description: Build and validate the disk image without publishing
+        type: boolean
+        default: true
       version:
         description: Existing package version without v
         type: string
@@ -17,9 +21,9 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     if: github.repository == 'nanemones/PulseDeck' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - name: Select package
         id: package
@@ -59,7 +63,19 @@ jobs:
           assert(bytes.length > 0 && bytes.length < 100 * 1024 * 1024)
           assert.equal(data.sha256, crypto.createHash('sha256').update(bytes).digest('hex'))
           NODE
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          sparse-checkout: .github/dmg
+          path: tools
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Build, mount and verify the drag-to-install DMG
+        run: bash tools/.github/dmg/build.sh
       - name: Publish a newer release
+        if: github.event_name == 'push' || !inputs.test_only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -67,8 +83,5 @@ jobs:
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           node -e 'const [a,b]=process.argv.slice(1).map(v=>v.split(".").map(Number));process.exit((a[0]-b[0]||a[1]-b[1]||a[2]-b[2])>0 ? 0 : 1)' "$VERSION" "${latest#v}"
-          notes="請從 Mac 選單列選擇「檢查並安裝更新」。首次安裝請下載 PulseDeck-$VERSION.zip，支援 macOS 13.5 以上的 Apple Silicon 和 Intel Mac。使用 Ed25519 驗證更新，未經 Apple 公證。"
-          if [[ "$VERSION" == 3.5.0 ]]; then
-            notes="編輯版面可依照格數選擇所有欄 × 列組合。六格可選 3×2、2×3、6×1 或 1×6，也能讓快捷控制獨立一排。"$'\n\n'"$notes"
-          fi
-          gh release create "v$VERSION" PulseDeck.json "PulseDeck-$VERSION.zip" --repo "$GITHUB_REPOSITORY" --target main --title "PulseDeck $VERSION" --notes "$notes" --latest
+          notes="首次安裝請下載 PulseDeck-$VERSION.dmg，將 PulseDeck 拖到右側的「應用程式」，再從「應用程式」開啟。開啟「設定 → 安裝與權限」可再次查看引導。既有使用者可從 Mac 選單列檢查並安裝更新，3.6.0 起也能從 Mac 網頁面板設定檢查更新。ZIP 供自動更新和備用啟動使用。支援 macOS 13.5 以上，更新經 Ed25519 驗證，App 未經 Apple 公證。"
+          gh release create "v$VERSION" PulseDeck.json "PulseDeck-$VERSION.zip" "PulseDeck-$VERSION.dmg" --repo "$GITHUB_REPOSITORY" --target main --title "PulseDeck $VERSION" --notes "$notes" --latest

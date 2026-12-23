@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+ditto -x -k "PulseDeck-$VERSION.zip" .
+codesign --verify --deep --strict --verbose=2 PulseDeck.app
+test "$(plutil -extract CFBundleShortVersionString raw -o - PulseDeck.app/Contents/Info.plist)" = "$VERSION"
+python -m pip install --only-binary=:all: --require-hashes -r tools/.github/dmg/requirements.txt
+image="PulseDeck-$VERSION.dmg"
+dmgbuild -s tools/.github/dmg/settings.py PulseDeck "$image"
+hdiutil verify "$image"
+mount=$(mktemp -d "$RUNNER_TEMP/mounted.XXXXXX")
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
+trap 'hdiutil detach "$mount"' EXIT
+test -f "$mount/.DS_Store"
+test "$(readlink "$mount/Applications")" = /Applications
+codesign --verify --deep --strict --verbose=2 "$mount/PulseDeck.app"
+python - "$mount" <<'PY'
+import sys
+from ds_store import DSStore
+with DSStore.open(sys.argv[1]+'/.DS_Store','r') as db:
+    for name,x in [('PulseDeck.app',166),('Applications',494)]:
+        assert db[name]['Iloc'] == (x,210), db[name]['Iloc']
+PY
