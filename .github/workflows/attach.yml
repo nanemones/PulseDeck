@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: macos-15
+    # A manual retry uses the other hosted runner pool if arm64 is congested.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15-intel' || 'macos-15' }}
     if: github.repository == 'nanemones/PulseDeck' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
     timeout-minutes: 18
     steps:
