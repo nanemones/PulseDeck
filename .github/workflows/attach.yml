@@ -1,0 +1,30 @@
+name: Attach signed PulseDeck update
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number without v
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.repository == 'nanemones/PulseDeck'
+    steps:
+      - name: Attach files to existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          archive="PulseDeck-$VERSION.zip"
+          for file in PulseDeck.json "$archive"; do
+            curl --fail --location --retry 3 -o "$file" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/package-$VERSION/$file"
+          done
+          jq -er '.payload | fromjson | .sha256' PulseDeck.json | grep -E '^[a-f0-9]{64}$'
+          echo "$(jq -er '.payload | fromjson | .sha256' PulseDeck.json)  $archive" | sha256sum --check
+          gh release upload "v$VERSION" PulseDeck.json "$archive" -R "$GITHUB_REPOSITORY"
