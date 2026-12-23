@@ -3,6 +3,12 @@ set -euo pipefail
 ditto -x -k "PulseDeck-$VERSION.zip" .
 codesign --verify --deep --strict --verbose=2 PulseDeck.app
 test "$(plutil -extract CFBundleShortVersionString raw -o - PulseDeck.app/Contents/Info.plist)" = "$VERSION"
+# The preceding step has verified the release signature and archive digest.
+# Validate the isolated helper without requesting access or sending key events.
+if [[ -f PulseDeck.app/Contents/Resources/keys-v1.zip ]]; then
+  app="$(cd PulseDeck.app && pwd -P)"
+  "$app/Contents/Helpers/node" "$app/Contents/Resources/server.mjs" --keys-check
+fi
 python -m pip install --only-binary=:all: --require-hashes -r tools/.github/dmg/requirements.txt
 image="PulseDeck-$VERSION.dmg"
 dmgbuild -s tools/.github/dmg/settings.py PulseDeck "$image"
