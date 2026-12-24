@@ -26,3 +26,15 @@ with DSStore.open(sys.argv[1]+'/.DS_Store','r') as db:
     for name,x in [('PulseDeck.app',166),('Applications',494)]:
         assert db[name]['Iloc'] == (x,210), db[name]['Iloc']
 PY
+# Guard both the mounted payload and the image's visible supporting files.
+python - "$mount" <<'PY'
+from pathlib import Path
+import re,sys
+pattern=re.compile(rb'https://[a-z0-9.-]+\.chatgpt\.site|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}',re.I)
+hits=0
+for p in Path(sys.argv[1]).rglob('*'):
+    if p.is_symlink() or not p.is_file(): continue
+    if p.name in {'devices.json','layout.json','prize-watch.json','signing.pem'} or pattern.search(p.read_bytes()): hits+=1
+print('secret_hits ==',hits)
+if hits: raise SystemExit(1)
+PY
