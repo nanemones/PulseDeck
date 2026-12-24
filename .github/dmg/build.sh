@@ -9,6 +9,22 @@ if [[ -f PulseDeck.app/Contents/Resources/keys-v1.zip ]]; then
   app="$(cd PulseDeck.app && pwd -P)"
   "$app/Contents/Helpers/node" "$app/Contents/Resources/server.mjs" --keys-check
 fi
+if [[ -x PulseDeck.app/Contents/Helpers/PulseDeckPrizeKey ]]; then
+  # Exercise the signed client with an ephemeral test entry only.
+  "$app/Contents/Helpers/node" --input-type=module <<'JS'
+import {identity,vault} from './PulseDeck.app/Contents/Resources/prize-sync.mjs'
+import assert from 'node:assert/strict'
+const client=identity()
+await vault('add',client.id,client.privateKey)
+try {
+ const recovered=identity(await vault('read',client.id))
+ assert.equal(recovered.id,client.id)
+ assert.equal(recovered.token,client.token)
+ assert.equal(recovered.publicKey,client.publicKey)
+} finally {await vault('delete',client.id)}
+console.log('PulseDeck Prize: signed Node, client identity and Keychain restoration OK')
+JS
+fi
 python -m pip install --only-binary=:all: --require-hashes -r tools/.github/dmg/requirements.txt
 image="PulseDeck-$VERSION.dmg"
 dmgbuild -s tools/.github/dmg/settings.py PulseDeck "$image"
