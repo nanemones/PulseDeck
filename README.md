@@ -4,6 +4,13 @@
 
 [下載最新版本與查看更新紀錄](https://github.com/nanemones/PulseDeck/releases/latest)
 
+## 支援 OpenUsage 0.7.x 的 Codex 額度
+
+- 修正 OpenUsage 已顯示用量，PulseDeck 卻只能顯示「Codex 本機紀錄」的問題。支援 0.7.x 的 v5 至 v9 快取，並保留 0.8.x 的 v12 支援。選單列與備用啟動都能讀取。
+- 在 Mac「設定 → AI 額度與賞金」查看「OpenUsage 快取」。可區分讀取成功、資料過期、找不到快取、帳號或額度缺失，以及多帳號待選。
+- 使用 OpenUsage 時，請讓「Codex 連線查詢」保持關閉。若連線查詢失敗且已有可用快取，可直接選「使用 OpenUsage，關閉連線查詢」。不需要安裝 Codex CLI。
+- PulseDeck 每 30 秒唯讀檢查本機快取，不啟動 OpenUsage 或存取其鑰匙圈。滿 10 分鐘或已重設的資料不會當成目前餘額。
+
 ## 修正 Codex 額度查詢
 
 - 「AI 額度總覽」會提示登入、網路、逾時、找不到 Codex 或未提供額度等問題。Mac 可立即按「重試查詢」，也能直接關閉連線查詢。
